@@ -62,7 +62,7 @@ export async function affiliateWithdrawals(tx:Sql){
 export async function affiliateAssignStore(tx:Sql,actorId:string,body:any){
  const storeId=required(body.storeId,100,'gian hàng'),code=text(body.refCode,120),reason=required(body.reason,500,'lý do thay đổi');
  const store=(await tx.$queryRawUnsafe('SELECT id,userId,affiliateReferrerId FROM MarketStore WHERE id=?',storeId))[0];if(!store)throw new Error('Không tìm thấy gian hàng');
- if(storeId===PHONG_CHAU_STORE_ID)throw new Error('Phong Châu áp dụng chính sách F1 20% và quỹ đồng chia 10%; không gắn người giới thiệu doanh nghiệp');
+ if(storeId===PHONG_CHAU_STORE_ID)throw new Error('Phong Châu áp dụng chính sách F1 10% và quỹ đồng chia 10%; không gắn người giới thiệu doanh nghiệp');
  let target:any=null;
  if(code){target=(await tx.$queryRawUnsafe("SELECT id FROM User WHERE (refCode=? OR refCode=?) AND status='ACTIVE' AND role NOT IN ('ADMIN','SUPER_ADMIN')",code,code.toLowerCase()))[0];if(!target)throw new Error('Mã giới thiệu không hợp lệ hoặc đã bị khóa');if(target.id===store.userId)throw new Error('Chủ gian hàng không thể tự giới thiệu doanh nghiệp');if((await tx.$queryRawUnsafe('SELECT 1 FROM MarketStoreF1 WHERE storeId=? AND userId=?',PHONG_CHAU_STORE_ID,target.id)).length)throw new Error('Tài khoản này đang tham gia chính sách riêng của Phong Châu');}
  const next=target?.id||null;if(store.affiliateReferrerId===next)return;
@@ -86,7 +86,7 @@ export async function affiliateConfirmPayment(tx:Sql,actorId:string,body:any){
  const rows=await tx.$queryRawUnsafe(`SELECT c.id,c.beneficiaryId,c.amount,c.status,c.payoutId,c.sourceKey,o.status orderStatus,d.id directWithdrawalId,d.status directWithdrawalStatus,v.commissionId isVoided FROM MarketAffiliateCommission c JOIN MarketOrder o ON o.id=c.orderId LEFT JOIN MarketAffiliateDirectWithdrawal d ON d.commissionId=c.id LEFT JOIN MarketAffiliateCommissionVoid v ON v.commissionId=c.id WHERE c.id IN (${placeholders})`,...ids);
  if(rows.length!==ids.length||rows.some(row=>row.isVoided||row.status!=='ACCRUED'||row.payoutId||!['CONFIRMED','SHIPPED','COMPLETED'].includes(row.orderStatus)))throw new Error('Một khoản đã được thanh toán, đã hủy hoặc đơn hàng không còn hợp lệ. Vui lòng tải lại.');
  if(rows.some(row=>row.directWithdrawalId&&row.directWithdrawalStatus!=='REQUESTED'))throw new Error('Một lệnh rút đã được xử lý. Vui lòng tải lại');
- if(rows.some(row=>[PHONG_CHAU_STORE_ID,MIZI_MALL_STORE_ID].includes(row.sourceKey)&&!row.directWithdrawalId))throw new Error('Hoa hồng 20% cần thành viên gửi yêu cầu rút trước khi thanh toán');
+ if(rows.some(row=>[PHONG_CHAU_STORE_ID,MIZI_MALL_STORE_ID].includes(row.sourceKey)&&!row.directWithdrawalId))throw new Error('Hoa hồng trực tiếp cần thành viên gửi yêu cầu rút trước khi thanh toán');
  const beneficiaryId=rows[0].beneficiaryId;if(rows.some(row=>row.beneficiaryId!==beneficiaryId))throw new Error('Mỗi lần xác nhận chỉ chọn hoa hồng của cùng một người nhận');
  const amount=rows.reduce((sum,row)=>sum+Number(row.amount),0);if(!Number.isSafeInteger(amount)||amount!==expectedAmount)throw new Error('Số tiền đã thay đổi. Vui lòng đối soát lại.');
  const payoutId=randomUUID(),stamp=Date.now();

@@ -88,7 +88,7 @@ export async function GET(req:NextRequest){try{
  }
  if(action==='miziDirectWithdrawals'){
   if(!admin(u)&&!await miziSeller(u))return NextResponse.json({error:'Không có quyền xem yêu cầu rút của Mizi mall'},{status:403});
-  return NextResponse.json({rows:await rows("SELECT w.id,w.commissionId,w.status,w.bankName,w.bankAccount,w.accountName,w.created,c.orderId,c.amount,c.revenue,c.status commissionStatus,u.fullName beneficiaryName,u.email beneficiaryEmail,p.reference paymentReference FROM MarketAffiliateDirectWithdrawal w JOIN MarketAffiliateCommission c ON c.id=w.commissionId JOIN User u ON u.id=w.beneficiaryId LEFT JOIN MarketAffiliatePayout p ON p.id=w.payoutId WHERE c.sourceKey=? AND c.kind='CONNECTION' AND c.level=1 AND c.rateBps=2000 ORDER BY w.created DESC LIMIT 500",MIZI_MALL_STORE_ID)},{headers:{'Cache-Control':'private, no-store'}});
+  return NextResponse.json({rows:await rows("SELECT w.id,w.commissionId,w.status,w.bankName,w.bankAccount,w.accountName,w.created,c.orderId,c.amount,c.revenue,c.status commissionStatus,u.fullName beneficiaryName,u.email beneficiaryEmail,p.reference paymentReference FROM MarketAffiliateDirectWithdrawal w JOIN MarketAffiliateCommission c ON c.id=w.commissionId JOIN User u ON u.id=w.beneficiaryId LEFT JOIN MarketAffiliatePayout p ON p.id=w.payoutId WHERE c.sourceKey=? AND c.kind='CONNECTION' AND c.level=1 AND c.rateBps IN (1000,2000) ORDER BY w.created DESC LIMIT 500",MIZI_MALL_STORE_ID)},{headers:{'Cache-Control':'private, no-store'}});
  }
  if(action==='miziVipAdmin'){
   if(!admin(u)&&!await miziSeller(u))return NextResponse.json({error:'Không có quyền quản lý quỹ VIP Mizi mall'},{status:403});
@@ -199,7 +199,7 @@ export async function POST(req:NextRequest){try{
   const result=await transaction(async tx=>{
    if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>200||b.ids.some((value:any)=>typeof value!=='string'||!value))fail('Danh sách hoa hồng không hợp lệ');
    const marks=b.ids.map(()=>'?').join(',');
-   const eligible=await tx.$queryRawUnsafe(`SELECT id FROM MarketAffiliateCommission WHERE id IN (${marks}) AND kind='CONNECTION' AND level=1 AND sourceKey=? AND rateBps=2000`,...b.ids,MIZI_MALL_STORE_ID);
+   const eligible=await tx.$queryRawUnsafe(`SELECT id FROM MarketAffiliateCommission WHERE id IN (${marks}) AND kind='CONNECTION' AND level=1 AND sourceKey=? AND rateBps IN (1000,2000)`,...b.ids,MIZI_MALL_STORE_ID);
    if(eligible.length!==b.ids.length)fail('Chỉ được đối soát hoa hồng trực tiếp Mizi mall');
    return affiliateConfirmPayment(tx,u.id,b);
   },{timeout:30000});
@@ -220,7 +220,7 @@ export async function POST(req:NextRequest){try{
   const result=await transaction(async tx=>{
    if(action==='affiliateDirectPayment'){
     if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>200||b.ids.some((value:any)=>typeof value!=='string'||!value))fail('Danh sách hoa hồng không hợp lệ');
-    const marks=b.ids.map(()=>'?').join(',');const eligible=await tx.$queryRawUnsafe(`SELECT id FROM MarketAffiliateCommission WHERE id IN (${marks}) AND kind='CONNECTION' AND level=1 AND sourceKey=? AND rateBps=2000`,...b.ids,PHONG_CHAU_STORE_ID);
+    const marks=b.ids.map(()=>'?').join(',');const eligible=await tx.$queryRawUnsafe(`SELECT id FROM MarketAffiliateCommission WHERE id IN (${marks}) AND kind='CONNECTION' AND level=1 AND sourceKey=? AND rateBps IN (1000,2000)`,...b.ids,PHONG_CHAU_STORE_ID);
     if(eligible.length!==b.ids.length)fail('Chỉ được đối soát hoa hồng trực tiếp Phong Châu');
     return affiliateConfirmPayment(tx,u.id,b);
    }

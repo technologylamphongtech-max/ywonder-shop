@@ -169,7 +169,7 @@ async function requestDirectWithdrawal(tx:Sql,userId:string,body:any,storeId:str
  const commissionId=typeof body.commissionId==='string'?body.commissionId.trim().slice(0,100):'';
  const linked=(await tx.$queryRawUnsafe('SELECT bankName,bankAccount,accountName FROM MarketAffiliateBankAccount WHERE userId=?',userId))[0];
  if(!linked)throw new Error('Vui lòng liên kết tài khoản ngân hàng trước khi yêu cầu rút');
- const commission=(await tx.$queryRawUnsafe("SELECT c.id,c.orderId,c.amount,c.status,o.status orderStatus,v.commissionId voidId FROM MarketAffiliateCommission c JOIN MarketOrder o ON o.id=c.orderId LEFT JOIN MarketAffiliateCommissionVoid v ON v.commissionId=c.id WHERE c.id=? AND c.beneficiaryId=? AND c.kind='CONNECTION' AND c.level=1 AND c.sourceKey=? AND c.rateBps=?",commissionId,userId,storeId,2000))[0];
+ const commission=(await tx.$queryRawUnsafe("SELECT c.id,c.orderId,c.amount,c.status,o.status orderStatus,v.commissionId voidId FROM MarketAffiliateCommission c JOIN MarketOrder o ON o.id=c.orderId LEFT JOIN MarketAffiliateCommissionVoid v ON v.commissionId=c.id WHERE c.id=? AND c.beneficiaryId=? AND c.kind='CONNECTION' AND c.level=1 AND c.sourceKey=? AND c.rateBps IN (1000,2000)",commissionId,userId,storeId))[0];
  if(!commission)throw new Error('Hoa hồng trực tiếp không tồn tại');
  if(commission.voidId||commission.status!=='ACCRUED'||!['CONFIRMED','SHIPPED','COMPLETED'].includes(commission.orderStatus))throw new Error('Hoa hồng chưa thể rút hoặc đã được thanh toán');
  if((await tx.$queryRawUnsafe('SELECT id FROM MarketAffiliateDirectWithdrawal WHERE commissionId=?',commissionId)).length)throw new Error('Hoa hồng đã được yêu cầu rút');
@@ -187,7 +187,7 @@ export async function requestGeneralAffiliateWithdrawal(tx:Sql,userId:string,bod
  const commissionId=typeof body.commissionId==='string'?body.commissionId.trim().slice(0,100):'';
  const linked=(await tx.$queryRawUnsafe('SELECT bankName,bankAccount,accountName FROM MarketAffiliateBankAccount WHERE userId=?',userId))[0];
  if(!linked)throw new Error('Vui lòng liên kết tài khoản ngân hàng trước khi yêu cầu rút');
- const commission=(await tx.$queryRawUnsafe("SELECT c.id,c.orderId,c.amount,c.status,o.status orderStatus,v.commissionId voidId FROM MarketAffiliateCommission c JOIN MarketOrder o ON o.id=c.orderId LEFT JOIN MarketAffiliateCommissionVoid v ON v.commissionId=c.id WHERE c.id=? AND c.beneficiaryId=? AND NOT (c.sourceKey IN (?,?) AND c.kind='CONNECTION' AND c.level=1 AND c.rateBps=2000)",commissionId,userId,PHONG_CHAU_STORE_ID,MIZI_MALL_STORE_ID))[0];
+ const commission=(await tx.$queryRawUnsafe("SELECT c.id,c.orderId,c.amount,c.status,o.status orderStatus,v.commissionId voidId FROM MarketAffiliateCommission c JOIN MarketOrder o ON o.id=c.orderId LEFT JOIN MarketAffiliateCommissionVoid v ON v.commissionId=c.id WHERE c.id=? AND c.beneficiaryId=? AND NOT (c.sourceKey IN (?,?) AND c.kind='CONNECTION' AND c.level=1 AND c.rateBps IN (1000,2000))",commissionId,userId,PHONG_CHAU_STORE_ID,MIZI_MALL_STORE_ID))[0];
  if(!commission||commission.voidId)throw new Error('Khoản hoa hồng không tồn tại hoặc đã bị hủy');
  if(commission.status!=='ACCRUED'||!['CONFIRMED','SHIPPED','COMPLETED'].includes(commission.orderStatus))throw new Error('Hoa hồng chưa thể rút hoặc đã được thanh toán');
  if((await tx.$queryRawUnsafe('SELECT id FROM MarketAffiliateDirectWithdrawal WHERE commissionId=?',commissionId)).length)throw new Error('Hoa hồng đã được yêu cầu rút');

@@ -14,7 +14,7 @@ export default function StoreAffiliateMembers(){
  const submit=(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void change(true)};
  return <section className="panel store-affiliate-cms" aria-labelledby="store-affiliate-title">
   <h3 id="store-affiliate-title">Affiliate Phong Châu · Chọn người tham gia</h3>
-  <p>Chỉ tài khoản được gian hàng chọn mới có mã giới thiệu riêng trên Shop, hưởng hoa hồng trực tiếp 20% cho đơn COMBO và được xét quỹ đồng chia 10% khi đủ điều kiện. Thu hồi quyền không xóa khoản đã ghi nhận.</p>
+  <p>Chỉ tài khoản được gian hàng chọn mới có mã giới thiệu riêng trên Shop, hưởng hoa hồng trực tiếp 10% cho đơn COMBO và được xét quỹ đồng chia 10% khi đủ điều kiện. Thu hồi quyền không xóa khoản đã ghi nhận.</p>
   <form onSubmit={submit} className="store-affiliate-form"><label htmlFor="store-affiliate-account">Tên đăng nhập hoặc email người dùng</label><div><input id="store-affiliate-account" value={account} onChange={event=>setAccount(event.target.value)} required maxLength={120} autoComplete="off" placeholder="Nhập chính xác username hoặc email"/><button className="primary" disabled={busy||!account.trim()}>{busy?'Đang lưu…':'Chọn tham gia'}</button></div></form>
   {error&&<p className="error" role="alert">{error}</p>}{notice&&<p className="notice" role="status">{notice}</p>}
   <h4>Danh sách được chọn ({members.length})</h4>

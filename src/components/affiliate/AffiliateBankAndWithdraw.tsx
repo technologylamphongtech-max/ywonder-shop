@@ -23,7 +23,7 @@ export default function AffiliateBankAndWithdraw({affiliate,onSaveBank,onWithdra
  const withdrawMizi=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();if(!selectedMizi||!onMiziWithdraw||!bank||busy)return;
   setBusy(true);setMessage('');
-  try{await onMiziWithdraw({commissionId:selectedMizi.id});setSelectedMizi(null);setMessage('Đã tạo lệnh rút hoa hồng 20%. Gian hàng sẽ đối soát và thanh toán.')}catch(error:any){setMessage(error.message||'Không tạo được lệnh rút hoa hồng 20%')}finally{setBusy(false)}
+  try{await onMiziWithdraw({commissionId:selectedMizi.id});setSelectedMizi(null);setMessage('Đã tạo lệnh rút hoa hồng trực tiếp. Gian hàng sẽ đối soát và thanh toán.')}catch(error:any){setMessage(error.message||'Không tạo được lệnh rút hoa hồng trực tiếp')}finally{setBusy(false)}
  };
  return <section className="affiliate-bank-and-withdraw" aria-label="Tài khoản ngân hàng và lệnh rút hoa hồng">
   <form className="affiliate-withdraw-form" onSubmit={save}>
@@ -35,13 +35,13 @@ export default function AffiliateBankAndWithdraw({affiliate,onSaveBank,onWithdra
    <button type="submit" className="primary" disabled={busy||!onSaveBank}>{bank?'Cập nhật tài khoản':'Liên kết tài khoản'}</button>
   </form>
   {onMiziWithdraw&&<div className="affiliate-rates affiliate-wallet">
-   <h4>Hoa hồng trực tiếp 20% · Mizi mall</h4>
+   <h4>Hoa hồng trực tiếp 10% · Mizi mall</h4>
    <p>Khi đơn Mizi mall từ liên kết giới thiệu của bạn được gian hàng duyệt, hoa hồng được ghi nhận và có thể yêu cầu rút ngay.</p>
    <div className="affiliate-pool-grid"><span>Có thể yêu cầu rút<strong>{money(miziWallet.available)}</strong></span><span>Đã gửi lệnh rút<strong>{money(miziWallet.requested)}</strong></span><span>Đã thanh toán<strong>{money(miziWallet.paid)}</strong></span></div>
-   {miziCommissions.length>0?<div className="affiliate-history">{miziCommissions.map((row:any)=><article key={row.id}><div><b>Đơn Mizi mall #{row.orderId.slice(0,8)}</b><small>Hoa hồng 20% · {money(row.amount)}</small></div><div><small>{row.directWithdrawalId?'Đã gửi lệnh rút':'Có thể yêu cầu rút'}</small>{!row.directWithdrawalId&&<button type="button" className="affiliate-withdraw-button" disabled={!bank||busy} onClick={()=>setSelectedMizi(row)}>Yêu cầu rút 20%</button>}</div></article>)}</div>:<p>Chưa có hoa hồng 20% từ đơn đã duyệt.</p>}
-   {!miziCommissions.length&&<button type="button" className="affiliate-withdraw-button" disabled>Chưa có khoản 20% để rút</button>}
+   {miziCommissions.length>0?<div className="affiliate-history">{miziCommissions.map((row:any)=><article key={row.id}><div><b>Đơn Mizi mall #{row.orderId.slice(0,8)}</b><small>Hoa hồng {Number(row.rateBps||1000)/100}% · {money(row.amount)}</small></div><div><small>{row.directWithdrawalId?'Đã gửi lệnh rút':'Có thể yêu cầu rút'}</small>{!row.directWithdrawalId&&<button type="button" className="affiliate-withdraw-button" disabled={!bank||busy} onClick={()=>setSelectedMizi(row)}>Yêu cầu rút</button>}</div></article>)}</div>:<p>Chưa có hoa hồng trực tiếp từ đơn đã duyệt.</p>}
+   {!miziCommissions.length&&<button type="button" className="affiliate-withdraw-button" disabled>Chưa có khoản hoa hồng trực tiếp để rút</button>}
    {!bank&&Number(miziWallet.available)>0&&<p>Liên kết ngân hàng ở trên để gửi lệnh rút.</p>}
-   {selectedMizi&&<form className="affiliate-withdraw-form" onSubmit={withdrawMizi}><h4>Xác nhận rút hoa hồng 20%</h4><p>Đơn #{selectedMizi.orderId.slice(0,8)} · <b>{money(selectedMizi.amount)}</b></p><p>Nhận tại: {bank?`${bank.bankName} · ${bank.bankAccount} · ${bank.accountName}`:'Chưa liên kết ngân hàng'}</p><div><button type="submit" className="primary" disabled={busy||!bank}>{busy?'Đang gửi…':'Gửi lệnh rút'}</button><button type="button" disabled={busy} onClick={()=>setSelectedMizi(null)}>Hủy</button></div></form>}
+   {selectedMizi&&<form className="affiliate-withdraw-form" onSubmit={withdrawMizi}><h4>Xác nhận rút hoa hồng trực tiếp</h4><p>Đơn #{selectedMizi.orderId.slice(0,8)} · <b>{money(selectedMizi.amount)}</b></p><p>Nhận tại: {bank?`${bank.bankName} · ${bank.bankAccount} · ${bank.accountName}`:'Chưa liên kết ngân hàng'}</p><div><button type="submit" className="primary" disabled={busy||!bank}>{busy?'Đang gửi…':'Gửi lệnh rút'}</button><button type="button" disabled={busy} onClick={()=>setSelectedMizi(null)}>Hủy</button></div></form>}
   </div>}
   <div className="affiliate-rates affiliate-wallet">
    <h4>Hoa hồng giới thiệu theo đơn</h4>
