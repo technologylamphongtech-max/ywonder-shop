@@ -6,7 +6,7 @@ type Row=Record<string,any>;
 const money=(value:number)=>Number(value||0).toLocaleString('vi-VN')+'₫';
 const PHONG_CHAU='70297741-e78b-4ef9-b659-80fc513330a8';
 const MIZI_MALL='c13d55d8-8da2-4d38-91c3-6204ac0465c5';
-const label=(row:Row)=>row.sourceKey===PHONG_CHAU?'Phong Châu · 20%':row.sourceKey===MIZI_MALL?'Mizi mall · 20%':row.kind==='BUSINESS'?'Giới thiệu doanh nghiệp':`Hoa hồng Shop F${row.level}`;
+const label=(row:Row)=>row.sourceKey===PHONG_CHAU?'Phong Châu · trực tiếp':row.sourceKey===MIZI_MALL?'Mizi mall · trực tiếp':row.kind==='BUSINESS'?'Giới thiệu doanh nghiệp':`Hoa hồng Shop F${row.level}`;
 
 export default function AffiliateWithdrawalsAdmin(){
  const [rows,setRows]=useState<Row[]>([]),[selected,setSelected]=useState<Row|null>(null),[reference,setReference]=useState(''),[confirmed,setConfirmed]=useState(false),[requestId,setRequestId]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');

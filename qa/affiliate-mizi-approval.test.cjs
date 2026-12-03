@@ -41,15 +41,22 @@ const sql=tx=>({$executeRawUnsafe:tx.$executeRawUnsafe.bind(tx),$queryRawUnsafe:
  const items=await sql(db).$queryRawUnsafe("SELECT * FROM MarketOrderItem WHERE orderId='approved-order'");
  await db.$transaction(async tx=>{await tx.$executeRawUnsafe("UPDATE MarketOrder SET status='CONFIRMED' WHERE id='approved-order'");await accrueAffiliateOrder(sql(tx),order,items)});
  let f1=await affiliateSummary(sql(db),'f1');
- assert.equal(f1.miziDirectWallet.available,500000);
+ assert.equal(f1.miziDirectWallet.available,250000);
  assert.equal(f1.miziDirectCommissions.length,1);
- assert.equal(f1.miziDirectCommissions[0].amount,500000);
+ assert.equal(f1.miziDirectCommissions[0].amount,250000);
  assert.equal(f1.miziDirectCommissions[0].revenue,2500000);
+ assert.equal(f1.miziDirectCommissions[0].rateBps,1000);
  assert.equal((await affiliateSummary(sql(db),'f2')).miziDirectWallet.available,0);
  await db.$transaction(tx=>accrueAffiliateOrder(sql(tx),order,items));
  f1=await affiliateSummary(sql(db),'f1');
- assert.equal(f1.miziDirectWallet.available,500000);
+ assert.equal(f1.miziDirectWallet.available,250000);
  assert.equal((await sql(db).$queryRawUnsafe("SELECT COUNT(*) n FROM MarketAffiliateCommission WHERE orderId='approved-order'"))[0].n,1);
  assert.equal((await sql(db).$queryRawUnsafe("SELECT COUNT(*) n FROM MarketNotification WHERE userId='f1'"))[0].n,1);
- console.log('PASS Mizi mall: approving a pending order immediately shows 20% in F1 wallet, excludes F2, and cannot credit twice');
+ // A commission accrued under the old 20% policy must stay in the wallet and keep its 20% rate.
+ await db.$executeRawUnsafe("INSERT INTO MarketAffiliateCommission(id,orderId,beneficiaryId,sourceUserId,kind,level,sourceKey,revenue,rateBps,amount,currency,status,created) VALUES('legacy-20','legacy-order','f1','buyer','CONNECTION',1,?,2500000,2000,500000,'VND','ACCRUED',1)",MIZI_MALL_STORE_ID);
+ f1=await affiliateSummary(sql(db),'f1');
+ assert.equal(f1.miziDirectWallet.available,750000);
+ assert.equal(f1.miziDirectCommissions.length,2);
+ assert.equal(f1.miziDirectCommissions.find(row=>row.id==='legacy-20').rateBps,2000);
+ console.log('PASS Mizi mall: approving a pending order shows 10% in F1 wallet, keeps legacy 20% commissions, excludes F2, and cannot credit twice');
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(async()=>{await db.$disconnect();try{fs.rmSync(file,{force:true})}catch{}});
