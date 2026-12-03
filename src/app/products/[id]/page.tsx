@@ -6,6 +6,7 @@ import {PHONG_CHAU_STORE_ID,PHONG_CHAU_COMBO_PRODUCT_ID} from '../../../lib/affi
 import {marketUser} from '../../../lib/market-auth';
 import {canSeePhongChauCombo} from '../../../lib/phongchau-combo';
 import {productImages,productSpecs} from '../../../lib/product-detail';
+import {mediaUrl} from '../../../lib/media';
 import {createProductReferralToken} from '../../../lib/product-referral';
 import ProductDetailClient from './product-detail-client';
 import './product-detail.css';
@@ -22,5 +23,5 @@ export default async function ProductPage({params,searchParams}:{params:{id:stri
  const candidate=typeof searchParams?.pcRef==='string'&&/^pc_[a-f0-9]{24}$/.test(searchParams.pcRef)?searchParams.pcRef:'';
  const pcRef=candidate&&product.id===PHONG_CHAU_COMBO_PRODUCT_ID&&product.storeId===PHONG_CHAU_STORE_ID&&(await rows("SELECT 1 FROM MarketStoreF1 f JOIN User u ON u.id=f.userId WHERE f.storeId=? AND f.shopRefCode=? AND u.status='ACTIVE' LIMIT 1",product.storeId,candidate)).length?candidate:'';
  const ref=typeof searchParams?.ref==='string'?searchParams.ref.slice(0,120):'';
- return <ProductDetailClient product={{id:product.id,name:product.name,sku:product.sku,categoryName:product.categoryName,storeId:product.storeId,storeName:product.storeName,price:product.price,compareAtPrice:product.compareAtPrice,stock:product.stock,description:product.description,images:productImages(product),specs:productSpecs(product),legal:product.legal}} productReferralToken={pcRef?createProductReferralToken(product.id,pcRef):''} refCode={pcRef?'':ref}/>;
+ return <ProductDetailClient product={{id:product.id,name:product.name,sku:product.sku,categoryName:product.categoryName,storeId:product.storeId,storeName:product.storeName,price:product.price,compareAtPrice:product.compareAtPrice,stock:product.stock,description:product.description,images:productImages(product).map((src,i)=>mediaUrl('product',product.id,i,src,1280)),specs:productSpecs(product),legal:product.legal}} productReferralToken={pcRef?createProductReferralToken(product.id,pcRef):''} refCode={pcRef?'':ref}/>;
 }

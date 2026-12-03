@@ -8,7 +8,7 @@
     "start": "next start -p 3020",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",
-    "test:core": "node --test qa/product-delete.test.cjs qa/affiliate-mizi-approval.test.cjs"
+    "test:core": "node --test qa/product-delete.test.cjs qa/affiliate-mizi-approval.test.cjs qa/media.test.cjs"
   },
   "dependencies": {
     "@ckeditor/ckeditor5-react": "^11.2.0",
@@ -17,7 +17,8 @@
     "ckeditor5": "^48.3.1",
     "next": "14.2.18",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "sharp": "0.33.5"
   },
   "devDependencies": {
     "@types/node": "^20",

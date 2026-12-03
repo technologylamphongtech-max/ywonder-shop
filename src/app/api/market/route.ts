@@ -3,6 +3,8 @@ import {cookies} from 'next/headers';
 import {randomBytes,randomUUID,randomInt,createHash,createHmac,timingSafeEqual} from 'crypto';
 import bcrypt from 'bcryptjs';
 import {db,rows,run,transaction} from '../../../lib/db';
+import {mediaUrl,parseMediaRef,resolveMediaRef} from '../../../lib/media';
+import {productImages} from '../../../lib/product-detail';
 import {captureAffiliateOrder,accrueAffiliateOrder,voidUnpaidAffiliateOrder,allocateDiscounts,affiliateSummary,PHONG_CHAU_STORE_ID,PHONG_CHAU_COMBO_PRODUCT_ID,MIZI_MALL_STORE_ID} from '../../../lib/affiliate';
 import {canSeePhongChauCombo} from '../../../lib/phongchau-combo';
 import {affiliateAdminReport,affiliateCsv,affiliateMembers,affiliateMemberDetail,affiliateStores,affiliateWithdrawals,affiliateAssignStore,affiliateConfirmPayment} from '../../../lib/affiliate-admin';
@@ -29,7 +31,9 @@ const COOKIE='yw_market_session';
 const now=()=>Date.now();
 const id=()=>randomUUID();
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
-const fail=(s:string)=>{throw new Error(s)};
+const fail=(s:string)=>{throw new Error(s)}
+// A client may send back a /media URL it received from the public catalog; map it to the stored image.
+const fromMedia=async(value:any,kind:'product'|'content'):Promise<any>=>{const ref=parseMediaRef(value);if(!ref)return value;if(ref.kind!==kind)fail('Ảnh không hợp lệ, vui lòng chọn lại ảnh');const src=kind==='product'?productImages((await rows('SELECT image,imagesJson FROM MarketProduct WHERE id=?',ref.id))[0]||{})[ref.index]:ref.index===0?(await rows('SELECT image FROM MarketContent WHERE id=?',ref.id))[0]?.image:undefined;if(!src)fail('Ảnh không hợp lệ, vui lòng chọn lại ảnh');return src};;
 const text=(v:any,max=500)=>typeof v==='string'?v.trim().slice(0,max):'';
 const integer=(v:any,min=0,max=1000000000)=>{const n=Number(v);if(!Number.isSafeInteger(n)||n<min||n>max)fail('Giá trị số không hợp lệ');return n};
 const required=(v:any,max=500)=>{const s=text(v,max);if(!s)fail('Vui lòng điền đủ thông tin bắt buộc');return s};
@@ -121,7 +125,7 @@ export async function GET(req:NextRequest){try{
  const store=stores[0];const tier=tierFor(tiers,Number(completed[0]?.spend||0),Number(completed[0]?.orders||0));const today=dayKey(),lastAttendance=profile[0]?.attendanceLast;const profileView=profile[0]&&lastAttendance&&lastAttendance!==today&&lastAttendance!==previousDay(today)?{...profile[0],attendanceStreak:0}:profile[0];account={user:{id:u.id,fullName:u.fullName,email:u.email,username:u.username,phone:u.phone,role:u.role,refCode:u.refCode,twoFaEnabled:!!u.twoFaSecret},profile:profileView,hubYwhBalance:Number((await rows('SELECT balanceYwh FROM Wallet WHERE userId=?',u.id))[0]?.balanceYwh||0),transfers:await rows('SELECT * FROM MarketYwbTransfer WHERE userId=? ORDER BY created DESC LIMIT 100',u.id),affiliate:{...(await affiliateSummary({$queryRawUnsafe:rows,$executeRawUnsafe:run},u.id)),pool:await phongChauPoolReport({$queryRawUnsafe:rows,$executeRawUnsafe:run},u.id),miziVip:await miziVipReport({$queryRawUnsafe:rows,$executeRawUnsafe:run},u.id)},favorites:favorites.map(f=>f.productId),orders,orderItems,ledger,notifications,store:store?{...store,feeBps:await effectiveFee(sql,store.id,store.feeBps??cfg.feeBps)}:null,storeProducts:store?await attachProductLegal(await rows('SELECT * FROM MarketProduct WHERE storeId=? AND active<>-1 ORDER BY created DESC',store.id)):[],settlements:store?await rows('SELECT * FROM MarketSettlement WHERE storeId=? ORDER BY created DESC LIMIT 500',store.id):[],loyalty:{attendance:attendance[0]||null,attendanceToday:attendance.some(a=>a.day===today),luckySpinToday,tasks:tasks.map(d=>({...d,progress:progress.find(p=>p.taskId===d.id)?.progress||0,rewarded:!!progress.find(p=>p.taskId===d.id)?.rewarded})),vouchers,tiers,currentTier:tier,completed:completed[0]||{orders:0,spend:0},hubs}};}
  const policies=await readPolicies(),versions=await legalVersions(),legalProducts=await attachProductLegal(products),comboVisible=await canSeePhongChauCombo(u);
  const visibleProducts=legalProducts.filter(p=>{if(p.id===PHONG_CHAU_COMBO_PRODUCT_ID&&!comboVisible)return false;const kind=defaultProductKind(p.categoryName);return p.legal?(p.legal.kind==='NONE'&&kind==='NONE'||p.legal.kind!=='NONE'&&p.legal.status==='APPROVED'&&p.legal.hasDocument):kind==='NONE'}).map(p=>p.legal?{...p,legal:{...p.legal,reviewNote:undefined}}:p);
- return NextResponse.json({categories,products:visibleProducts,stores:await publicStores(),content,settings:cfg,tiers,hubs,voucherCampaigns,account,policySite:{company:policies.company,bank:policies.bank,links:policyLinks(policies),versions:{seller:versions.seller.version,buyer:versions.buyer.version}}});
+ return NextResponse.json({categories,products:visibleProducts.map(p=>({...p,image:mediaUrl('product',p.id,0,p.image,640)})),stores:await publicStores(),content:content.map((c:any)=>({...c,image:mediaUrl('content',c.id,0,c.image,1280)})),settings:cfg,tiers,hubs,voucherCampaigns,account,policySite:{company:policies.company,bank:policies.bank,links:policyLinks(policies),versions:{seller:versions.seller.version,buyer:versions.buyer.version}}});
  }catch(e){console.error('market GET',e);return NextResponse.json({error:'Không tải được dữ liệu cửa hàng'},{status:500})}}
 export async function POST(req:NextRequest){try{
  const origin=req.headers.get('origin');const allowed=process.env.MARKET_ORIGIN||'https://shop.ywonder.net';
@@ -302,8 +306,8 @@ export async function POST(req:NextRequest){try{
    const storeId=admin(u)?(text(b.storeId,100)||null):store.id;if(storeId&&!(await tx.$queryRawUnsafe("SELECT id FROM MarketStore WHERE id=? AND status='APPROVED'",storeId)).length)fail('Gian hàng không hợp lệ');
    const sku=(text(b.sku,80).trim().toUpperCase()||`YW-${productId.slice(0,12).toUpperCase()}`).replace(/\s+/g,'-');if(!/^[A-Z0-9][A-Z0-9._-]{2,79}$/.test(sku))fail('Mã sản phẩm chỉ được dùng chữ, số, dấu chấm, gạch ngang hoặc gạch dưới');if((await tx.$queryRawUnsafe('SELECT id FROM MarketProduct WHERE sku=? AND id<>?',sku,productId)).length)fail('Mã sản phẩm đã tồn tại');
    let images:string[]=[];
-   if(b.imagesJson!==undefined){let parsed:any;try{parsed=JSON.parse(String(b.imagesJson))}catch{fail('Danh sách ảnh sản phẩm không hợp lệ')}if(!Array.isArray(parsed)||parsed.length>4)fail('Mỗi sản phẩm được đăng tối đa 4 ảnh');images=parsed.map(imageURL).filter(Boolean);if(new Set(images).size!==images.length)fail('Ảnh sản phẩm bị trùng');}
-   else if(b.image)images=[imageURL(b.image)];
+   if(b.imagesJson!==undefined){let parsed:any;try{parsed=JSON.parse(String(b.imagesJson))}catch{fail('Danh sách ảnh sản phẩm không hợp lệ')}if(!Array.isArray(parsed)||parsed.length>4)fail('Mỗi sản phẩm được đăng tối đa 4 ảnh');const storedImages=existing?productImages(existing):[];images=parsed.map((s:any)=>{try{return imageURL(resolveMediaRef(s,'product',productId,storedImages))}catch(e:any){return fail(e.message)}}).filter(Boolean);if(new Set(images).size!==images.length)fail('Ảnh sản phẩm bị trùng');}
+   else if(b.image){const storedImages=existing?productImages(existing):[];try{images=[imageURL(resolveMediaRef(b.image,'product',productId,storedImages))]}catch(e:any){fail(e.message)}}
    else if(existing?.imagesJson){try{images=JSON.parse(existing.imagesJson)}catch{}if(!Array.isArray(images))images=[];}
    if(!images.length&&existing?.image)images=[existing.image];
    const specs=Object.fromEntries(PRODUCT_SPEC_FIELDS.map(({key})=>[key,text(b['spec_'+key],key==='usage'||key==='storage'?2000:300)]).filter(([,value])=>!!value));
@@ -465,7 +469,7 @@ export async function POST(req:NextRequest){try{
  }else{
   if(!admin(u))return NextResponse.json({error:'Chỉ quản trị viên được thực hiện'},{status:403});
   if(action==='homeBanner'){
-   const image=imageURL(b.image);if(!image)fail('Vui lòng chọn ảnh banner');
+   const image=imageURL(await fromMedia(b.image,'content'));if(!image)fail('Vui lòng chọn ảnh banner');
    await transaction(async tx=>{
     const existing=(await tx.$queryRawUnsafe("SELECT id FROM MarketContent WHERE type='banner' ORDER BY active DESC,created DESC LIMIT 1"))[0];
     await tx.$executeRawUnsafe("UPDATE MarketContent SET active=0 WHERE type='banner' AND active=1");
@@ -477,7 +481,7 @@ export async function POST(req:NextRequest){try{
    const link=text(b.link,500);if(link&&!/^\/(?!\/)/.test(link)&&!/^https:\/\//.test(link))fail('Liên kết không hợp lệ');
    const starts=integer(b.starts||0,0,9999999999999),ends=integer(b.ends||0,0,9999999999999);if(ends&&ends<=starts)fail('Ngày kết thúc phải sau ngày bắt đầu');const code=text(b.code,50).toUpperCase();
    if(code&&(await rows('SELECT id FROM MarketContent WHERE code=? AND id<>?',code,cid)).length)fail('Mã khuyến mãi đã tồn tại');
-   await run('INSERT INTO MarketContent VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET type=excluded.type,title=excluded.title,body=excluded.body,image=excluded.image,link=excluded.link,code=excluded.code,discountBps=excluded.discountBps,starts=excluded.starts,ends=excluded.ends,active=excluded.active',cid,b.type,required(b.title,200),text(b.body,20000),imageURL(b.image),link,code,integer(b.discountBps||0,0,10000),starts,ends,b.active?1:0,now());await audit(u.id,'content',cid);
+   await run('INSERT INTO MarketContent VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET type=excluded.type,title=excluded.title,body=excluded.body,image=excluded.image,link=excluded.link,code=excluded.code,discountBps=excluded.discountBps,starts=excluded.starts,ends=excluded.ends,active=excluded.active',cid,b.type,required(b.title,200),text(b.body,20000),imageURL(await fromMedia(b.image,'content')),link,code,integer(b.discountBps||0,0,10000),starts,ends,b.active?1:0,now());await audit(u.id,'content',cid);
   }else if(action==='category'){
    await run('UPDATE MarketCategory SET name=?,featured=?,active=?,sort=? WHERE id=?',required(b.name,100),b.featured?1:0,b.active?1:0,integer(b.sort,0,999),required(b.id,100));await audit(u.id,'category',b.id);
   }else if(action==='storeReview'){
